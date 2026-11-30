@@ -28,6 +28,12 @@ public class GETTutorWorker extends BaseWorker<Tutor> {
 
     @Override
     public void doOnlineSearch(long offset, long limit) throws Exception {
+        // Sem utilizador autenticado (ex.: sincronização no arranque, antes do login, ou em segundo plano)
+        // não há mentor para actualizar; os dados do mentor são obtidos no login (runPostLoginSync).
+        if (getApplication().getAuthenticatedUser() == null || getApplication().getAuthenticatedUser().getEmployee() == null) {
+            changeStatusToFinished();
+            return;
+        }
         try {
             this.tutorRestService.restGetByEmployeeUuid(this);
         } catch (Exception e) {

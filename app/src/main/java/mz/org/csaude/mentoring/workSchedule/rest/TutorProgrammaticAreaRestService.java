@@ -36,8 +36,9 @@ public class TutorProgrammaticAreaRestService extends BaseRestService {
             return;
         }
         List<String> uuids = new ArrayList<>();
-        if (Utilities.stringHasValue(getSessionManager().getActiveUser())){
-            uuids.add(getApplication().getCurrMentor().getUuid());
+        Tutor currMentor = Utilities.stringHasValue(getSessionManager().getActiveUser()) ? getApplication().getCurrMentor() : null;
+        if (currMentor != null){
+            uuids.add(currMentor.getUuid());
         } else {
             try {
                 List<Tutor> tutors = getApplication().getTutorService().getAll();
