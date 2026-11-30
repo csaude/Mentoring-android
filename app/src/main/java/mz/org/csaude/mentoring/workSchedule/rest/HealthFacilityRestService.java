@@ -56,8 +56,10 @@ public class HealthFacilityRestService extends BaseRestService {
 
              List<HealthFacilityDTO> datas = response.body();
 
-             if(datas == null){
-
+             if (!response.isSuccessful() || datas == null) {
+                 Log.e("METADATA LOAD --", "Falha ao obter unidades sanitárias: HTTP " + response.code() + " " + response.message());
+                 listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                 return;
              }
                 getServiceExecutor().execute(()-> {
                     try {
@@ -77,7 +79,8 @@ public class HealthFacilityRestService extends BaseRestService {
 
             @Override
             public void onFailure(Call<List<HealthFacilityDTO>> call, Throwable t) {
-                Log.i("METADATA LOAD --", t.getMessage(), t);
+                Log.e("METADATA LOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
 
