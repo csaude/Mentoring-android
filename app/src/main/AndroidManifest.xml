@@ -35,6 +35,20 @@
         android:theme="@style/Theme.Mentoring"
         android:usesCleartextTraffic="true"
         tools:targetApi="31">
+
+        <!-- WorkManager é inicializado pela MentoringApplication (Configuration.Provider), depois de
+             o Retrofit e os serviços estarem prontos, evitando que workers pendentes arranquem antes. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
         <activity
             android:name=".view.home.ui.notifications.NotificationsActivity"
             android:exported="false" />

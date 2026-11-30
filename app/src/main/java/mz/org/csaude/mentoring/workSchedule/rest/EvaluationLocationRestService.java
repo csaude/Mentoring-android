@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 
@@ -30,6 +32,12 @@ public class EvaluationLocationRestService extends BaseRestService {
         evaluationLocationsCall.enqueue(new Callback<ApiResponse<EvaluationLocationDTO>>() {
             @Override
             public void onResponse(Call<ApiResponse<EvaluationLocationDTO>> call, Response<ApiResponse<EvaluationLocationDTO>> response) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    Log.e("EvaluationLocationRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 assert response.body() != null;
                 List<EvaluationLocationDTO> data = response.body().getContent();
@@ -53,6 +61,7 @@ public class EvaluationLocationRestService extends BaseRestService {
             @Override
             public void onFailure(Call<ApiResponse<EvaluationLocationDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
     }

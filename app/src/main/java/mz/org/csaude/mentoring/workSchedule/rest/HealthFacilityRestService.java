@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -72,7 +74,8 @@ public class HealthFacilityRestService extends BaseRestService {
                         healthFacilityService.savedOrUpdatHealthFacilitys(healthFacilities);
                         listener.doOnResponse(BaseRestService.REQUEST_SUCESS, healthFacilities);
                     } catch (SQLException e) {
-                        throw new RuntimeException(e);
+                        Log.e("HealthFacilityRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                     }
                 });
             }

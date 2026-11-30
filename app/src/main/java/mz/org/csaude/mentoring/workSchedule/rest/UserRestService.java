@@ -150,6 +150,12 @@ public class UserRestService extends BaseRestService implements UserSyncService 
         call.enqueue(new Callback<>() {
             @Override
             public void onResponse(Call<UserDTO> call, Response<UserDTO> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("UserRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                 if (response.code() == 200) {
                     UserDTO data = response.body();
                     getServiceExecutor().execute(() -> {
@@ -199,6 +205,12 @@ public class UserRestService extends BaseRestService implements UserSyncService 
         tutoredCall.enqueue(new Callback<Void>() {
             @Override
             public void onResponse(Call<Void> call, Response<Void> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("UserRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                 if (response.code() == 200) {
                     listener.doOnResponse(BaseRestService.REQUEST_SUCESS, Collections.emptyList());
                 } else {
@@ -209,7 +221,8 @@ public class UserRestService extends BaseRestService implements UserSyncService 
                             MentoringAPIError error = gson.fromJson(response.errorBody().string(), MentoringAPIError.class);
                             listener.doOnRestErrorResponse(error.getMessage());
                         } catch (IOException e) {
-                            throw new RuntimeException(e);
+                            Log.e("UserRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     } else {
                         // Handle other error responses

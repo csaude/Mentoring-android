@@ -43,6 +43,12 @@ public class SessionRestService extends BaseRestService {
         mentorshipsCall.enqueue(new Callback<List<SessionDTO>>() {
             @Override
             public void onResponse(Call<List<SessionDTO>> call, Response<List<SessionDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("SessionRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                 List<SessionDTO> data = response.body();
                 if (Utilities.listHasElements(data)) {
                     getServiceExecutor().execute(()-> {
@@ -74,6 +80,7 @@ public class SessionRestService extends BaseRestService {
             @Override
             public void onFailure(Call<List<SessionDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
         } catch (SQLException e) {
@@ -135,6 +142,12 @@ public class SessionRestService extends BaseRestService {
                 rondaCall.enqueue(new Callback<List<SessionDTO>>() {
                     @Override
                     public void onResponse(Call<List<SessionDTO>> call, Response<List<SessionDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("SessionRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                         List<SessionDTO> data = response.body();
                         if (Utilities.listHasElements(data)) {
                             getServiceExecutor().execute(()-> {

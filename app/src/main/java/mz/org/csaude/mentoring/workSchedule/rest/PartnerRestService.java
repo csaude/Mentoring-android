@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -32,11 +34,18 @@ public class PartnerRestService extends BaseRestService {
         partnerCall.enqueue(new Callback<ApiResponse<PartnerDTO>>() {
             @Override
             public void onResponse(Call<ApiResponse<PartnerDTO>> call, Response<ApiResponse<PartnerDTO>> response) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    Log.e("PartnerRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 List<PartnerDTO> data = response.body().getContent();
 
-                if(data == null){
-
+                if (data == null) {
+                    listener.doOnResponse(BaseRestService.REQUEST_NO_DATA, Collections.emptyList());
+                    return;
                 }
                 getServiceExecutor().execute(()-> {
                     try {

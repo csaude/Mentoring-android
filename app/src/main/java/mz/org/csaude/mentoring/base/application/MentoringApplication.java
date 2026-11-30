@@ -14,6 +14,7 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
 import androidx.security.crypto.EncryptedSharedPreferences;
 import androidx.security.crypto.MasterKeys;
 import java.io.IOException;
@@ -127,7 +128,7 @@ import okhttp3.OkHttpClient;
 import retrofit2.Retrofit;
 import retrofit2.converter.jackson.JacksonConverterFactory;
 
-public class MentoringApplication  extends Application {
+public class MentoringApplication  extends Application implements androidx.work.Configuration.Provider {
 
     private static MentoringApplication mInstance;
     public static final String BASE_URL = "https://mentoria.misau.gov.mz/api/";
@@ -668,8 +669,23 @@ public class MentoringApplication  extends Application {
         if (answerService == null) this.answerService = new AnswerServiceImpl(this);
         return answerService;
     }
+    /**
+     * Intervalo de sincronização em horas. A preferência é guardada como texto (ecrã de definições),
+     * mas versões anteriores guardavam-na como inteiro; aceita os dois formatos.
+     */
     public int getMetadataSyncInterval() {
-        return encryptedSharedPreferences.getInt(PREF_METADATA_SYNC_TIME, 2);
+        Object value = encryptedSharedPreferences.getAll().get(PREF_METADATA_SYNC_TIME);
+        try {
+            if (value instanceof Number) return Math.max(1, ((Number) value).intValue());
+            if (value != null) return Math.max(1, Integer.parseInt(value.toString().trim()));
+        } catch (NumberFormatException ignored) {
+            // valor inválido: usa o valor por omissão
+        }
+        return 2;
+    }
+
+    public boolean isAutoSyncEnabled() {
+        return encryptedSharedPreferences.getBoolean(mz.org.csaude.mentoring.util.Constants.PREF_METADATA_SYNC_STATUS, true);
     }
 
     private void initEncryptedPassphraseStorage() throws GeneralSecurityException, IOException {
@@ -743,7 +759,19 @@ public class MentoringApplication  extends Application {
 
     public void saveDefaultSyncSettings() {
         SharedPreferences.Editor editor = encryptedSharedPreferences.edit();
-        editor.putInt(PREF_METADATA_SYNC_TIME, encryptedSharedPreferences.getInt(PREF_METADATA_SYNC_TIME, 2));
+        editor.putString(PREF_METADATA_SYNC_TIME, String.valueOf(getMetadataSyncInterval()));
         editor.apply();
+    }
+
+    /**
+     * Inicialização sob demanda do WorkManager: só acontece na primeira chamada a
+     * WorkManager.getInstance(), já depois de onCreate() ter configurado o Retrofit e os serviços.
+     */
+    @NonNull
+    @Override
+    public androidx.work.Configuration getWorkManagerConfiguration() {
+        return new androidx.work.Configuration.Builder()
+                .setMinimumLoggingLevel(android.util.Log.INFO)
+                .build();
     }
 }

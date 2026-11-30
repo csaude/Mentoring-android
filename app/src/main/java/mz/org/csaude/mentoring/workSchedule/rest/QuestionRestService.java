@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -32,6 +34,12 @@ public class QuestionRestService extends BaseRestService {
         questionsCall.enqueue(new Callback<List<QuestionDTO>>() {
             @Override
             public void onResponse(Call<List<QuestionDTO>> call, Response<List<QuestionDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("QuestionRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 List<QuestionDTO> data = response.body();
 
@@ -46,7 +54,8 @@ public class QuestionRestService extends BaseRestService {
                             questionService.saveOrUpdateQuestionList(questions);
                             listener.doOnResponse(BaseRestService.REQUEST_SUCESS, questions);
                         } catch (SQLException e) {
-                            throw new RuntimeException(e);
+                            Log.e("QuestionRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     });
                 } else {
@@ -57,6 +66,7 @@ public class QuestionRestService extends BaseRestService {
             @Override
             public void onFailure(Call<List<QuestionDTO>> call, Throwable t) {
                 Log.i("QUESTIONS DOWNLOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
 

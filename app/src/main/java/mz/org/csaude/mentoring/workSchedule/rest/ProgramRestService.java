@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -32,6 +34,12 @@ public class ProgramRestService extends BaseRestService {
         programsCall.enqueue(new Callback<ApiResponse<ProgramDTO>>() {
             @Override
             public void onResponse(Call<ApiResponse<ProgramDTO>> call, Response<ApiResponse<ProgramDTO>> response) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    Log.e("ProgramRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 List<ProgramDTO> data = response.body().getContent();
 
@@ -46,7 +54,8 @@ public class ProgramRestService extends BaseRestService {
                             programService.saveOrUpdatePrograms(data);
                             listener.doOnResponse(BaseRestService.REQUEST_SUCESS, programs);
                         } catch (SQLException e) {
-                            throw new RuntimeException(e);
+                            Log.e("ProgramRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     });
                 } else {
@@ -57,6 +66,7 @@ public class ProgramRestService extends BaseRestService {
             @Override
             public void onFailure(Call<ApiResponse<ProgramDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
 

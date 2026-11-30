@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -33,11 +35,17 @@ public class DistrictRestService extends BaseRestService {
         districtsCall.enqueue(new Callback<List<DistrictDTO>>() {
             @Override
             public void onResponse(Call<List<DistrictDTO>> call, Response<List<DistrictDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("DistrictRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 List<DistrictDTO> data = response.body();
 
                 if(!Utilities.listHasElements(data)){
-
+                    listener.doOnResponse(BaseRestService.REQUEST_NO_DATA, Collections.emptyList());
                 } else {
                     getServiceExecutor().execute(()-> {
                         try {
@@ -50,7 +58,8 @@ public class DistrictRestService extends BaseRestService {
                             listener.doOnResponse(BaseRestService.REQUEST_SUCESS, districts);
 
                         } catch (SQLException e) {
-                            throw new RuntimeException(e);
+                            Log.e("DistrictRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     });
                 }
@@ -59,7 +68,7 @@ public class DistrictRestService extends BaseRestService {
             @Override
             public void onFailure(Call<List<DistrictDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
-
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
     }

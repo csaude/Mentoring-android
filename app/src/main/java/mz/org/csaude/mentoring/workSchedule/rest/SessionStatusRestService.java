@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -32,6 +34,12 @@ public class SessionStatusRestService extends BaseRestService {
         rondaTypesCall.enqueue(new Callback<List<SessionStatusDTO>>() {
             @Override
             public void onResponse(Call<List<SessionStatusDTO>> call, Response<List<SessionStatusDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("SessionStatusRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 List<SessionStatusDTO> data = response.body();
 
@@ -48,7 +56,8 @@ public class SessionStatusRestService extends BaseRestService {
                             sessionStatusService.saveOrUpdateSessionStatuses(data);
                             listener.doOnResponse(BaseRestService.REQUEST_SUCESS, sessionStatuses);
                         } catch (SQLException e) {
-                            throw new RuntimeException(e);
+                            Log.e("SessionStatusRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     });
                 } else {
@@ -59,6 +68,7 @@ public class SessionStatusRestService extends BaseRestService {
             @Override
             public void onFailure(Call<List<SessionStatusDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
 

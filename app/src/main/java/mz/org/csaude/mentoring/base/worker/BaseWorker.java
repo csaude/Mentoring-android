@@ -41,7 +41,7 @@ public abstract class BaseWorker<T extends BaseModel> extends Worker
     protected long newRecsQty;
     protected long updatedRecsQty;
     protected int notificationId;
-    protected String workStatus;
+    protected volatile String workStatus;
     protected String requestType;
 
     protected ExecutorThreadProvider executorThreadProvider;
@@ -136,6 +136,7 @@ public abstract class BaseWorker<T extends BaseModel> extends Worker
             } catch (Exception e) {
                 e.printStackTrace();
                 hasFailed.set(true);  // Mark as failed on exception
+                changeStatusToFinished();  // não esperar pelo timeout de 5 minutos
             } finally {
                 isRunning.set(false);  // Ensure state cleanup
             }

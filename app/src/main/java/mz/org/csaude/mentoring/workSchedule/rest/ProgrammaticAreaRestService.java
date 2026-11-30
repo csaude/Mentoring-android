@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -32,6 +34,12 @@ public class ProgrammaticAreaRestService extends BaseRestService {
         programmaticAreasCall.enqueue(new Callback<ApiResponse<ProgrammaticAreaDTO>>() {
             @Override
             public void onResponse(Call<ApiResponse<ProgrammaticAreaDTO>> call, Response<ApiResponse<ProgrammaticAreaDTO>> response) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    Log.e("ProgrammaticAreaRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 List<ProgrammaticAreaDTO> data = response.body().getContent();
 
@@ -54,6 +62,7 @@ public class ProgrammaticAreaRestService extends BaseRestService {
             @Override
             public void onFailure(Call<ApiResponse<ProgrammaticAreaDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
 

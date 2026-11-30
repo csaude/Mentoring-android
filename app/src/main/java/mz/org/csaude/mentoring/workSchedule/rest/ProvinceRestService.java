@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -33,6 +35,12 @@ public class ProvinceRestService extends BaseRestService {
         callProvinceDTO.enqueue(new Callback<List<ProvinceDTO>>() {
             @Override
             public void onResponse(Call<List<ProvinceDTO>> call, Response<List<ProvinceDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("ProvinceRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 List<ProvinceDTO> data = response.body();
 
@@ -53,7 +61,8 @@ public class ProvinceRestService extends BaseRestService {
                         provinceService.savedOrUpdateProvince(data);
                         listener.doOnResponse(BaseRestService.REQUEST_SUCESS, provinces);
                     } catch (SQLException e) {
-                        throw new RuntimeException(e);
+                        Log.e("ProvinceRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                     }
                 });
             }
