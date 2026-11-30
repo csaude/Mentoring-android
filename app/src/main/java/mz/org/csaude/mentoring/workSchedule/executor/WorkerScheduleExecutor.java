@@ -5,6 +5,7 @@ import android.app.Application;
 
 import androidx.work.Constraints;
 import androidx.work.Data;
+import androidx.work.ListenableWorker;
 import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.ExistingWorkPolicy;
 import androidx.work.NetworkType;
@@ -26,6 +27,10 @@ import mz.org.csaude.mentoring.util.Http;
 import mz.org.csaude.mentoring.workSchedule.TaggedWorkRequest;
 import mz.org.csaude.mentoring.workSchedule.work.CheckNextSessionWorker;
 import mz.org.csaude.mentoring.workSchedule.work.TriggerWorker;
+import mz.org.csaude.mentoring.workSchedule.work.MetaDataSyncCompletedWorker;
+import mz.org.csaude.mentoring.workSchedule.work.PeriodicDataSyncWorker;
+import mz.org.csaude.mentoring.workSchedule.work.PeriodicMetaDataSyncWorker;
+import java.util.Collections;
 import mz.org.csaude.mentoring.workSchedule.work.get.GETCabinetWorker;
 import mz.org.csaude.mentoring.workSchedule.work.get.GETDistrictWorker;
 import mz.org.csaude.mentoring.workSchedule.work.get.GETDoorWorker;
@@ -376,26 +381,61 @@ public class WorkerScheduleExecutor {
      * Synchronizes data immediately by posting to the server.
      */
     public List<TaggedWorkRequest> syncNowData() {
-        return syncPostData();
+        return syncPostData(ExistingWorkPolicy.REPLACE);
     }
 
     public List<TaggedWorkRequest> syncNowMeteData() {
-        return chainMetaDataSyncWorkers();
+        return chainMetaDataSyncWorkers(ExistingWorkPolicy.REPLACE);
     }
 
-    /** Nomes únicos de todos os trabalhos periódicos (usados para os cancelar). */
-    private static final String PERIODIC_TRIGGER_WORK = "PERIODIC_TRIGGER_WORK";
-    private static final List<String> PERIODIC_WORK_NAMES = Arrays.asList(
+    /** Usado pelo trabalho periódico: com KEEP não interrompe uma sincronização que já esteja a correr. */
+    public List<TaggedWorkRequest> runDataSync(ExistingWorkPolicy policy) {
+        return syncPostData(policy);
+    }
+
+    /** Usado pelo trabalho periódico: com KEEP não interrompe uma sincronização que já esteja a correr. */
+    public List<TaggedWorkRequest> runMetaDataSync(ExistingWorkPolicy policy) {
+        return chainMetaDataSyncWorkers(policy);
+    }
+
+    /** Nomes únicos dos trabalhos periódicos actuais. */
+    private static final String PERIODIC_DATA_SYNC = "PERIODIC_DATA_SYNC";
+    private static final String PERIODIC_META_DATA_SYNC = "PERIODIC_META_DATA_SYNC";
+    private static final String PERIODIC_SYNC_SETTINGS = "PERIODIC_SYNC_SETTINGS";
+    private static final String PERIODIC_NEXT_SESSION_CHECKER = "PERIODIC_NEXT_SESSION_CHECKER";
+
+    /**
+     * Trabalhos periódicos de versões anteriores: um por tipo de envio (corriam em paralelo e sem ordem)
+     * e um TriggerWorker que não disparava a cadeia de metadados. São cancelados ao agendar os novos.
+     */
+    private static final List<String> LEGACY_PERIODIC_WORK_NAMES = Arrays.asList(
             "PERIODIC_SYNC_TUTORED",
             "PERIODIC_SYNC_RONDA",
             "PERIODIC_SYNC_SESSION",
             "PERIODIC_SYNC_MENTORSHIP",
             "PERIODIC_SYNC_SESSION_RECOMMENDED",
             "PERIODIC_SYNC_USER",
-            "PERIODIC_SYNC_SETTINGS",
-            "PERIODIC_NEXT_SESSION_CHECKER",
-            PERIODIC_TRIGGER_WORK
+            "PERIODIC_TRIGGER_WORK"
     );
+
+    private static final List<String> PERIODIC_WORK_NAMES = Arrays.asList(
+            PERIODIC_DATA_SYNC,
+            PERIODIC_META_DATA_SYNC,
+            PERIODIC_SYNC_SETTINGS,
+            PERIODIC_NEXT_SESSION_CHECKER
+    );
+
+    private static Constraints networkConstraints() {
+        return new Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build();
+    }
+
+    private void cancelLegacyPeriodicWork() {
+        for (String name : LEGACY_PERIODIC_WORK_NAMES) {
+            workManager.cancelUniqueWork(name);
+        }
+    }
 
     /**
      * Schedules periodic data synchronization tasks.
@@ -407,33 +447,27 @@ public class WorkerScheduleExecutor {
     public void schedulePeriodicDataSync(boolean intervalChanged) {
         ExistingPeriodicWorkPolicy policy = intervalChanged ? ExistingPeriodicWorkPolicy.UPDATE : ExistingPeriodicWorkPolicy.KEEP;
 
-        // Define constraints for periodic work
-        Constraints constraints = new Constraints.Builder()
+        cancelLegacyPeriodicWork();
+
+        Constraints connected = new Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build();
 
-        Constraints otherConstraints = new Constraints.Builder()
-                .build();
-
-        // Schedule each task as a PeriodicWorkRequest
-        schedulePeriodicWorker(POSTTutoredWorker.class, "PERIODIC_SYNC_TUTORED", constraints, policy);
-        schedulePeriodicWorker(POSTRondaWorker.class, "PERIODIC_SYNC_RONDA", constraints, policy);
-        schedulePeriodicWorker(POSTSessionWorker.class, "PERIODIC_SYNC_SESSION", constraints, policy);
-        schedulePeriodicWorker(POSTMentorshipWorker.class, "PERIODIC_SYNC_MENTORSHIP", constraints, policy);
-        schedulePeriodicWorker(POSTSessionRecommendedResourceWorker.class, "PERIODIC_SYNC_SESSION_RECOMMENDED", constraints, policy);
-        schedulePeriodicWorker(PATCHUserWorker.class, "PERIODIC_SYNC_USER", constraints, policy);
-        schedulePeriodicWorker(GETSettingWorker.class, "PERIODIC_SYNC_SETTINGS", constraints, policy);
-        schedulePeriodicWorker(CheckNextSessionWorker.class, "PERIODIC_NEXT_SESSION_CHECKER", otherConstraints, policy);
+        // Envio de dados: um único trabalho que dispara a cadeia ordenada (igual a "Sincronizar agora")
+        schedulePeriodicWorker(PeriodicDataSyncWorker.class, PERIODIC_DATA_SYNC, connected, policy, 4);
+        schedulePeriodicWorker(GETSettingWorker.class, PERIODIC_SYNC_SETTINGS, connected, policy, 4);
+        // Verificação local de próximas sessões: não precisa de rede
+        schedulePeriodicWorker(CheckNextSessionWorker.class, PERIODIC_NEXT_SESSION_CHECKER, Constraints.NONE, policy, 4);
     }
 
     private void schedulePeriodicWorker(
-            Class<? extends BaseWorker> workerClass, String uniqueWorkName, Constraints constraints,
-            ExistingPeriodicWorkPolicy policy) {
+            Class<? extends ListenableWorker> workerClass, String uniqueWorkName, Constraints constraints,
+            ExistingPeriodicWorkPolicy policy, long initialDelayHours) {
 
         PeriodicWorkRequest periodicWorkRequest = new PeriodicWorkRequest.Builder(workerClass, getApplication().getMetadataSyncInterval(), TimeUnit.HOURS)
                 .addTag(uniqueWorkName + "_" + UUID.randomUUID())
                 .setConstraints(constraints)
-                .setInitialDelay(4, TimeUnit.HOURS)
+                .setInitialDelay(initialDelayHours, TimeUnit.HOURS)
                 .build();
 
         workManager.enqueueUniquePeriodicWork(
@@ -450,6 +484,7 @@ public class WorkerScheduleExecutor {
         for (String name : PERIODIC_WORK_NAMES) {
             workManager.cancelUniqueWork(name);
         }
+        cancelLegacyPeriodicWork();
     }
 
     public OneTimeWorkRequest syncUserFromServer() {
@@ -461,17 +496,20 @@ public class WorkerScheduleExecutor {
         return  userInfoUpdateWorkRequest;
     }
 
-    private List<TaggedWorkRequest> syncPostData() {
+    private List<TaggedWorkRequest> syncPostData(ExistingWorkPolicy policy) {
         String jobId = "SYNC_POST_DATA_" + System.currentTimeMillis();
 
         Data inputData = new Data.Builder()
                 .putString("requestType", String.valueOf(Http.POST))
                 .build();
 
+        // Execuções automáticas (KEEP) esperam por rede em vez de falhar; "Sincronizar agora" (REPLACE) corre logo
+        boolean automatic = policy == ExistingWorkPolicy.KEEP;
         TaggedWorkRequest rondaGet = new TaggedWorkRequest(
                 new OneTimeWorkRequest.Builder(GETRondaWorker.class)
                         .addTag("RONDA_GET_" + jobId)
                         .setInputData(inputData)
+                        .setConstraints(automatic ? networkConstraints() : Constraints.NONE)
                         .build(),
                 "GETRondaWorker"
         );
@@ -530,7 +568,7 @@ public class WorkerScheduleExecutor {
         );
 
         // Chain WorkRequests
-        workManager.beginUniqueWork("MENTORING_SYNC_NOW_DATA", ExistingWorkPolicy.REPLACE, rondaGet.getRequest())
+        workManager.beginUniqueWork("MENTORING_SYNC_NOW_DATA", policy, rondaGet.getRequest())
                 .then(rondaPost.getRequest())
                 .then(sessionPost.getRequest())
                 .then(mentorshipPost.getRequest())
@@ -557,41 +595,44 @@ public class WorkerScheduleExecutor {
         return application;
     }
 
+    /**
+     * Agenda a sincronização periódica de metadados e, se já passou o intervalo desde a última
+     * sincronização completa, corre-a agora. Abrir a aplicação deixa de repetir sempre a cadeia inteira.
+     */
     public List<TaggedWorkRequest> schedulePeriodicMetaDataSync() {
         schedulePeriodicMetaDataTrigger(false);
-        return chainMetaDataSyncWorkers();
+        if (getApplication().isMetaDataSyncDue()) {
+            return chainMetaDataSyncWorkers(ExistingWorkPolicy.KEEP);
+        }
+        return Collections.emptyList();
     }
 
     /**
      * Agenda (ou, se o intervalo mudou, actualiza) o trabalho periódico de metadados.
      */
     public void schedulePeriodicMetaDataTrigger(boolean intervalChanged) {
+        cancelLegacyPeriodicWork();
+
         Constraints constraints = new Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build();
 
-        PeriodicWorkRequest periodicTrigger = new PeriodicWorkRequest.Builder(
-                TriggerWorker.class,
-                getApplication().getMetadataSyncInterval(),
-                TimeUnit.HOURS
-        )
-                .addTag("PERIODIC_TRIGGER_" + UUID.randomUUID())
-                .setConstraints(constraints)
-                .setInitialDelay(5, TimeUnit.HOURS)
-                .build();
-
-        workManager.enqueueUniquePeriodicWork(
-                PERIODIC_TRIGGER_WORK,
-                intervalChanged ? ExistingPeriodicWorkPolicy.UPDATE : ExistingPeriodicWorkPolicy.KEEP,
-                periodicTrigger
-        );
+        schedulePeriodicWorker(PeriodicMetaDataSyncWorker.class, PERIODIC_META_DATA_SYNC, constraints,
+                intervalChanged ? ExistingPeriodicWorkPolicy.UPDATE : ExistingPeriodicWorkPolicy.KEEP, 5);
     }
 
     @SuppressLint("EnqueueWork")
-    private List<TaggedWorkRequest> chainMetaDataSyncWorkers() {
+    private List<TaggedWorkRequest> chainMetaDataSyncWorkers(ExistingWorkPolicy policy) {
         List<TaggedWorkRequest> taggedRequests = new ArrayList<>();
 
-        TaggedWorkRequest triggerWorker = createTaggedWorkRequest(TriggerWorker.class, "Inicializando");
+        // Execuções automáticas (KEEP) esperam por rede em vez de falhar; "Sincronizar agora" (REPLACE) corre logo
+        boolean automatic = policy == ExistingWorkPolicy.KEEP;
+        TaggedWorkRequest triggerWorker = new TaggedWorkRequest(
+                new OneTimeWorkRequest.Builder(TriggerWorker.class)
+                        .addTag("Inicializando_" + UUID.randomUUID())
+                        .setConstraints(automatic ? networkConstraints() : Constraints.NONE)
+                        .build(),
+                "Inicializando");
         TaggedWorkRequest formWorker = createTaggedWorkRequest(GETFormWorker.class, "GETFormWorker");
         TaggedWorkRequest formQuestionWorker = createTaggedWorkRequest(GETFormSectionQuestionWorker.class, "GETFormSectionQuestionWorker");
         TaggedWorkRequest provinceWorker = createTaggedWorkRequest(GETProvinceWorker.class, "GETProvinceWorker");
@@ -631,7 +672,7 @@ public class WorkerScheduleExecutor {
 
         WorkContinuation chain = workManager.beginUniqueWork(
                         "META_DATA_SYNC_CHAIN",
-                        ExistingWorkPolicy.REPLACE,
+                        policy,
                         triggerWorker.getRequest()
                 ).then(formWorker.getRequest())
                 .then(formQuestionWorker.getRequest())
@@ -646,7 +687,9 @@ public class WorkerScheduleExecutor {
                 .then(healthFacilityWorker.getRequest())
                 .then(tutorProgrammaticAreaWorker.getRequest())
                 .then(resourceWorker.getRequest())
-                .then(tutorWorker.getRequest());
+                .then(tutorWorker.getRequest())
+                // Só corre se todos os passos anteriores tiverem sucesso: regista a última sincronização completa
+                .then(new OneTimeWorkRequest.Builder(MetaDataSyncCompletedWorker.class).build());
 
         chain.enqueue();
 
