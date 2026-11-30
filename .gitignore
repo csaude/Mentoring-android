@@ -22,3 +22,7 @@ local.properties
 /app/debug/*.apk
 /app/debug/output-metadata.json
 /.idea/inspectionProfiles/Project_Default.xml
+
+# Dados de assinatura de release (contém senhas)
+keystore.properties
+/app/release/
