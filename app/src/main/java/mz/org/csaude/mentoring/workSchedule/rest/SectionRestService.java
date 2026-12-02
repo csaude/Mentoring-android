@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 
@@ -27,6 +29,12 @@ public class SectionRestService extends BaseRestService {
         evaluationTypesCall.enqueue(new Callback<List<SectionDTO>>() {
             @Override
             public void onResponse(Call<List<SectionDTO>> call, Response<List<SectionDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("SectionRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 List<SectionDTO> data = response.body();
 
@@ -47,6 +55,7 @@ public class SectionRestService extends BaseRestService {
             @Override
             public void onFailure(Call<List<SectionDTO>> call, Throwable t) {
                 Log.i("SECTION DOWNLOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
 

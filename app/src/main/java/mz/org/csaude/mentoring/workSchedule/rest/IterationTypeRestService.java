@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -32,6 +34,12 @@ public class IterationTypeRestService extends BaseRestService {
         iterationTypesCall.enqueue(new Callback<List<IterationTypeDTO>>() {
             @Override
             public void onResponse(Call<List<IterationTypeDTO>> call, Response<List<IterationTypeDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("IterationTypeRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 List<IterationTypeDTO> data = response.body();
 
@@ -47,7 +55,8 @@ public class IterationTypeRestService extends BaseRestService {
                             evaluationTypeService.saveOrUpdateIterationTypes(data);
                             listener.doOnResponse(BaseRestService.REQUEST_SUCESS, iterationTypes);
                         } catch (SQLException e) {
-                            throw new RuntimeException(e);
+                            Log.e("IterationTypeRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     });
                 } else {
@@ -58,6 +67,7 @@ public class IterationTypeRestService extends BaseRestService {
             @Override
             public void onFailure(Call<List<IterationTypeDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
 

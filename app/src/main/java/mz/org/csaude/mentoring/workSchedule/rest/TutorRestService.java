@@ -42,11 +42,18 @@ public class TutorRestService extends BaseRestService {
         tutorCall.enqueue(new Callback<List<TutorDTO>>() {
             @Override
             public void onResponse(Call<List<TutorDTO>> call, Response<List<TutorDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("TutorRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 List<TutorDTO> data = response.body();
 
-                if(data == null){
-
+                if (data == null) {
+                    listener.doOnResponse(BaseRestService.REQUEST_NO_DATA, Collections.emptyList());
+                    return;
                 }
                 getServiceExecutor().execute(()-> {
                     try {
@@ -62,7 +69,8 @@ public class TutorRestService extends BaseRestService {
                         tutorService.saveOrUpdateTutors(data);
                         listener.doOnResponse(BaseRestService.REQUEST_SUCESS, tutors);
                     } catch (SQLException e) {
-                        throw new RuntimeException(e);
+                        Log.e("TutorRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                     }
                 });
             }
@@ -70,7 +78,7 @@ public class TutorRestService extends BaseRestService {
             @Override
             public void onFailure(Call<List<TutorDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
-
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
 
@@ -82,6 +90,12 @@ public class TutorRestService extends BaseRestService {
         tutorCall.enqueue(new Callback<TutorDTO>() {
             @Override
             public void onResponse(Call<TutorDTO> call, Response<TutorDTO> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("TutorRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
               TutorDTO  data = response.body();
 
                 getServiceExecutor().execute(()-> {
@@ -115,6 +129,12 @@ public class TutorRestService extends BaseRestService {
         tutorCall.enqueue(new Callback<TutorDTO>() {
             @Override
             public void onResponse(Call<TutorDTO> call, Response<TutorDTO> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("TutorRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                 TutorDTO data = response.body();
                 if (response.code() == 200) {
                     listener.doOnResponse(BaseRestService.REQUEST_SUCESS, Utilities.parseToList(tutor));
@@ -126,7 +146,8 @@ public class TutorRestService extends BaseRestService {
                             MentoringAPIError error = gson.fromJson(response.errorBody().string(), MentoringAPIError.class);
                             listener.doOnRestErrorResponse(error.getMessage());
                         } catch (IOException e) {
-                            throw new RuntimeException(e);
+                            Log.e("TutorRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     } else {
                         // Handle other error responses

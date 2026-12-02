@@ -30,14 +30,18 @@ public class CheckNextSessionWorker extends BaseWorker<Session> {
 
     @Override
     public void doOnlineSearch(long offset, long limit) throws Exception {
-        // Fetch sessions where nextSessionDate is 2 days ahead
-        List<Session> upcomingSessions = getApplication().getSessionService().getSessionsWithinNextDays(NEXT_SESSION_NOTIFICATION_INTERVAL);
+        try {
+            // Fetch sessions where nextSessionDate is 2 days ahead
+            List<Session> upcomingSessions = getApplication().getSessionService().getSessionsWithinNextDays(NEXT_SESSION_NOTIFICATION_INTERVAL);
 
-
-        if (Utilities.listHasElements(upcomingSessions) && upcomingSessions.size() == 1) {
-            NotificationHelper.notifyNextSession(context, upcomingSessions.get(0));
-        } else if (Utilities.listHasElements(upcomingSessions) && upcomingSessions.size() > 1) {
-            NotificationHelper.notifyMultipleUpcomingSessions(context, upcomingSessions);
+            if (Utilities.listHasElements(upcomingSessions) && upcomingSessions.size() == 1) {
+                NotificationHelper.notifyNextSession(context, upcomingSessions.get(0));
+            } else if (Utilities.listHasElements(upcomingSessions) && upcomingSessions.size() > 1) {
+                NotificationHelper.notifyMultipleUpcomingSessions(context, upcomingSessions);
+            }
+        } finally {
+            // Trabalho local e síncrono: termina logo, em vez de esperar pelo timeout de 5 minutos
+            changeStatusToFinished();
         }
     }
 

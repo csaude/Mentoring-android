@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -32,11 +34,18 @@ public class ProfessionalCategoryRestService extends BaseRestService {
         callProfessionalCategoryDTO.enqueue(new Callback<List<ProfessionalCategoryDTO>>() {
             @Override
             public void onResponse(Call<List<ProfessionalCategoryDTO>> call, Response<List<ProfessionalCategoryDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("ProfessionalCategoryRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                List<ProfessionalCategoryDTO> data = response.body();
-               if ( data == null){
-
-                         }
+               if (data == null) {
+                    listener.doOnResponse(BaseRestService.REQUEST_NO_DATA, Collections.emptyList());
+                    return;
+                }
                 getServiceExecutor().execute(()-> {
                     try {
                         ProfessionalCategoryService professionalCategoryService = getApplication().getProfessionalCategoryService();
@@ -50,7 +59,8 @@ public class ProfessionalCategoryRestService extends BaseRestService {
                         professionalCategoryService.saveOrUpdateProfessionalCategorys(data);
                         listener.doOnResponse(BaseRestService.REQUEST_SUCESS, professionalCategories);
                     } catch (SQLException e) {
-                        throw new RuntimeException(e);
+                        Log.e("ProfessionalCategoryRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                     }
                 });
 
@@ -59,6 +69,7 @@ public class ProfessionalCategoryRestService extends BaseRestService {
             @Override
             public void onFailure(Call<List<ProfessionalCategoryDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
 

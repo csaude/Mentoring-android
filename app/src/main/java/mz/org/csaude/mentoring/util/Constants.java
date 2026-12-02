@@ -11,7 +11,8 @@ public class Constants {
     public static final String SESSION_SYNC_TIME = "session_sync_time_key";
     public static final String PREF_METADATA_SYNC_STATUS = "pref_auto_sync";
     public static final String PREF_METADATA_SYNC_TIME = "pref_sync_interval";
-    public static final String PREF_SESSION_TIMEOUT = "pref_sync_interval";
+    // Chave própria: antes partilhava "pref_sync_interval" com PREF_METADATA_SYNC_TIME e um sobrescrevia o outro
+    public static final String PREF_SESSION_TIMEOUT = "pref_session_timeout";
     public static final String LAST_SYNC_DATE = "last_sync_date";
     public static final String PREF_SELECTED_LANGUAGE = "selected_language";
     public static final String PREF_BIOMETRIC_ENABLED = "pref_biometric_enabled";

@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -35,6 +37,12 @@ public class CabinetRestService extends BaseRestService {
         cabinetsCall.enqueue(new Callback<List<CabinetDTO>>() {
             @Override
             public void onResponse(Call<List<CabinetDTO>> call, Response<List<CabinetDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("CabinetRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 List<CabinetDTO> data = response.body();
 
@@ -53,7 +61,8 @@ public class CabinetRestService extends BaseRestService {
                             cabinetService.saveOrUpdateCabinets(data);
                             listener.doOnResponse(BaseRestService.REQUEST_SUCESS, cabinets);
                         } catch (SQLException e) {
-                            throw new RuntimeException(e);
+                            Log.e("CabinetRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     });
                 }
@@ -63,6 +72,7 @@ public class CabinetRestService extends BaseRestService {
             @Override
             public void onFailure(Call<List<CabinetDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
 

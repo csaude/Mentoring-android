@@ -14,6 +14,7 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
 import androidx.security.crypto.EncryptedSharedPreferences;
 import androidx.security.crypto.MasterKeys;
 import java.io.IOException;
@@ -127,10 +128,10 @@ import okhttp3.OkHttpClient;
 import retrofit2.Retrofit;
 import retrofit2.converter.jackson.JacksonConverterFactory;
 
-public class MentoringApplication  extends Application {
+public class MentoringApplication  extends Application implements androidx.work.Configuration.Provider {
 
     private static MentoringApplication mInstance;
-    public static final String BASE_URL = "https://mentdev.csaude.org.mz/api/";
+    public static final String BASE_URL = "https://mentoria.misau.gov.mz/api/";
     //public static final String BASE_URL = "http://10.10.12.115:8087/api/";
     //public static final String BASE_URL = "http://192.168.1.32:8087/api/";
     private User authenticatedUser;
@@ -569,25 +570,30 @@ public class MentoringApplication  extends Application {
         return this.applicationStep;
     }
 
+    /**
+     * Mentor do utilizador activo. Pode ser chamado fora do fluxo de login (arranque, trabalhos em
+     * segundo plano): inicializa o SessionManager se necessário e devolve null quando não há mentor.
+     */
     public Tutor getCurrMentor() {
-        if (this.tutor == null && sessionManager != null && sessionManager.getActiveUser() != null) {
-            try {
+        if (sessionManager == null) {
+            initSessionManager();
+        }
+        try {
+            if (this.tutor == null && sessionManager.getActiveUser() != null) {
                 User currUser = getUserService().getByuuid(sessionManager.getActiveUser());
+                if (currUser == null) return null;
                 this.tutor = getTutorService().getByEmployee(new Employee(currUser.getEmployeeId()));
-                this.tutor.setEmployee(getEmployeeService().getById(this.tutor.getEmployeeId()));
-            } catch (SQLException e) {
-                throw new RuntimeException(e);
+                if (this.tutor == null) return null;
             }
-
-        } else
-        if (this.tutor != null && this.tutor.getEmployee() == null && this.authenticatedUser != null && this.authenticatedUser.getEmployee() != null) {
-            this.tutor.setEmployee(this.authenticatedUser.getEmployee());
-        } else if (this.authenticatedUser.getEmployee() == null) {
-            try {
-                this.tutor.setEmployee(getEmployeeService().getById(this.tutor.getEmployeeId()));
-            } catch (SQLException e) {
-                throw new RuntimeException(e);
+            if (this.tutor != null && this.tutor.getEmployee() == null) {
+                if (this.authenticatedUser != null && this.authenticatedUser.getEmployee() != null) {
+                    this.tutor.setEmployee(this.authenticatedUser.getEmployee());
+                } else {
+                    this.tutor.setEmployee(getEmployeeService().getById(this.tutor.getEmployeeId()));
+                }
             }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
         }
         return this.tutor;
     }
@@ -668,8 +674,39 @@ public class MentoringApplication  extends Application {
         if (answerService == null) this.answerService = new AnswerServiceImpl(this);
         return answerService;
     }
+    /**
+     * Intervalo de sincronização em horas. A preferência é guardada como texto (ecrã de definições),
+     * mas versões anteriores guardavam-na como inteiro; aceita os dois formatos.
+     */
     public int getMetadataSyncInterval() {
-        return encryptedSharedPreferences.getInt(PREF_METADATA_SYNC_TIME, 2);
+        Object value = encryptedSharedPreferences.getAll().get(PREF_METADATA_SYNC_TIME);
+        int hours = 2;
+        try {
+            if (value instanceof Number) hours = ((Number) value).intValue();
+            else if (value != null) hours = Integer.parseInt(value.toString().trim());
+        } catch (NumberFormatException ignored) {
+            // valor inválido: usa o valor por omissão
+        }
+        // Mesmo intervalo aceite no ecrã de definições (1 a 24 horas). Valores fora disso vêm do tempo de
+        // logout guardado por engano na mesma chave em versões anteriores.
+        return (hours >= 1 && hours <= 24) ? hours : 2;
+    }
+
+    private static final String PREF_LAST_METADATA_SYNC_AT = "last_metadata_sync_at";
+
+    public void saveLastMetaDataSyncTime(long timeMillis) {
+        encryptedSharedPreferences.edit().putLong(PREF_LAST_METADATA_SYNC_AT, timeMillis).apply();
+    }
+
+    /** Indica se já passou o intervalo de sincronização desde a última sincronização completa de metadados. */
+    public boolean isMetaDataSyncDue() {
+        long last = encryptedSharedPreferences.getLong(PREF_LAST_METADATA_SYNC_AT, 0L);
+        long intervalMillis = getMetadataSyncInterval() * 60L * 60L * 1000L;
+        return System.currentTimeMillis() - last >= intervalMillis;
+    }
+
+    public boolean isAutoSyncEnabled() {
+        return encryptedSharedPreferences.getBoolean(mz.org.csaude.mentoring.util.Constants.PREF_METADATA_SYNC_STATUS, true);
     }
 
     private void initEncryptedPassphraseStorage() throws GeneralSecurityException, IOException {
@@ -743,7 +780,19 @@ public class MentoringApplication  extends Application {
 
     public void saveDefaultSyncSettings() {
         SharedPreferences.Editor editor = encryptedSharedPreferences.edit();
-        editor.putInt(PREF_METADATA_SYNC_TIME, encryptedSharedPreferences.getInt(PREF_METADATA_SYNC_TIME, 2));
+        editor.putString(PREF_METADATA_SYNC_TIME, String.valueOf(getMetadataSyncInterval()));
         editor.apply();
+    }
+
+    /**
+     * Inicialização sob demanda do WorkManager: só acontece na primeira chamada a
+     * WorkManager.getInstance(), já depois de onCreate() ter configurado o Retrofit e os serviços.
+     */
+    @NonNull
+    @Override
+    public androidx.work.Configuration getWorkManagerConfiguration() {
+        return new androidx.work.Configuration.Builder()
+                .setMinimumLoggingLevel(android.util.Log.INFO)
+                .build();
     }
 }

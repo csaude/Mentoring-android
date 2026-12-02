@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -36,6 +38,12 @@ public class EvaluationTypeRestService extends BaseRestService {
         evaluationTypesCall.enqueue(new Callback<List<EvaluationTypeDTO>>() {
             @Override
             public void onResponse(Call<List<EvaluationTypeDTO>> call, Response<List<EvaluationTypeDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("EvaluationTypeRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 List<EvaluationTypeDTO> data = response.body();
 
@@ -51,7 +59,8 @@ public class EvaluationTypeRestService extends BaseRestService {
                             evaluationTypeService.saveOrUpdateEvaluationTypes(data);
                             listener.doOnResponse(BaseRestService.REQUEST_SUCESS, evaluationTypes);
                         } catch (SQLException e) {
-                            throw new RuntimeException(e);
+                            Log.e("EvaluationTypeRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     });
                 } else {
@@ -62,6 +71,7 @@ public class EvaluationTypeRestService extends BaseRestService {
             @Override
             public void onFailure(Call<List<EvaluationTypeDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
 

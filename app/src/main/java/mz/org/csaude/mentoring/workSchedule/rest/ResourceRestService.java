@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.net.Uri;
 import android.os.Environment;
@@ -39,6 +41,12 @@ public class ResourceRestService extends BaseRestService {
        resourceCall.enqueue(new Callback<List<ResourceDTO>>() {
            @Override
            public void onResponse(Call<List<ResourceDTO>> call, Response<List<ResourceDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("ResourceRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
               List<ResourceDTO> data = response.body();
 
@@ -54,7 +62,8 @@ public class ResourceRestService extends BaseRestService {
                           resourceService.savedOrUpdateResources(resourceList);
                           listener.doOnResponse(BaseRestService.REQUEST_SUCESS, resourceList);
                       } catch (SQLException e) {
-                          throw new RuntimeException(e);
+                          Log.e("ResourceRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                       }
                   });
               }else{
@@ -65,7 +74,7 @@ public class ResourceRestService extends BaseRestService {
            @Override
            public void onFailure(Call<List<ResourceDTO>> call, Throwable t) {
                Log.i("METADATA LOAD --", t.getMessage(), t);
-
+               listener.doOnRestErrorResponse(t.getMessage());
            }
        });
 
@@ -121,7 +130,8 @@ public class ResourceRestService extends BaseRestService {
             @Override
             public void onFailure(Call<ResponseBody> call, Throwable t) {
                 Log.e("Download Error", t.getMessage());
-            }
+               listener.doOnRestErrorResponse(t.getMessage());
+           }
         });
     }
 

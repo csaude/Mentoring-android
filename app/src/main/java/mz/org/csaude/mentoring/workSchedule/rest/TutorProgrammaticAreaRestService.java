@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -34,8 +36,9 @@ public class TutorProgrammaticAreaRestService extends BaseRestService {
             return;
         }
         List<String> uuids = new ArrayList<>();
-        if (Utilities.stringHasValue(getSessionManager().getActiveUser())){
-            uuids.add(getApplication().getCurrMentor().getUuid());
+        Tutor currMentor = Utilities.stringHasValue(getSessionManager().getActiveUser()) ? getApplication().getCurrMentor() : null;
+        if (currMentor != null){
+            uuids.add(currMentor.getUuid());
         } else {
             try {
                 List<Tutor> tutors = getApplication().getTutorService().getAll();
@@ -52,6 +55,12 @@ public class TutorProgrammaticAreaRestService extends BaseRestService {
         tutorProgrammaticAreasCall.enqueue(new Callback<List<TutorProgrammaticAreaDTO>>() {
             @Override
             public void onResponse(Call<List<TutorProgrammaticAreaDTO>> call, Response<List<TutorProgrammaticAreaDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("TutorProgrammaticAreaRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 List<TutorProgrammaticAreaDTO> data = response.body();
 
@@ -66,7 +75,8 @@ public class TutorProgrammaticAreaRestService extends BaseRestService {
                             tutorProgrammaticAreaService.saveOrUpdateTutorProgrammaticAreas(data);
                             listener.doOnResponse(BaseRestService.REQUEST_SUCESS, tutorProgrammaticAreas);
                         } catch (SQLException e) {
-                            throw new RuntimeException(e);
+                            Log.e("TutorProgrammaticAreaRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     });
                 } else {
@@ -77,6 +87,7 @@ public class TutorProgrammaticAreaRestService extends BaseRestService {
             @Override
             public void onFailure(Call<List<TutorProgrammaticAreaDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
 

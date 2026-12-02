@@ -196,6 +196,12 @@ public class RondaRestService extends BaseRestService {
                 rondaCall.enqueue(new Callback<List<RondaDTO>>() {
                     @Override
                     public void onResponse(Call<List<RondaDTO>> call, Response<List<RondaDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("RondaRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                         List<RondaDTO> data = response.body();
                         if (response.code() == 200) {
                             getServiceExecutor().execute(() -> {
@@ -240,6 +246,12 @@ public class RondaRestService extends BaseRestService {
         rondaCall.enqueue(new Callback<RondaDTO>() {
             @Override
             public void onResponse(Call<RondaDTO> call, Response<RondaDTO> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("RondaRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                 RondaDTO data = response.body();
                 if (response.code() == 201) {
                     getServiceExecutor().execute(()-> {
@@ -250,7 +262,8 @@ public class RondaRestService extends BaseRestService {
 
                             listener.doOnResponse(BaseRestService.REQUEST_SUCESS, Utilities.parseToList(ronda));
                         } catch (SQLException e) {
-                            throw new RuntimeException(e);
+                            Log.e("RondaRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     });
                 } else {
@@ -261,7 +274,8 @@ public class RondaRestService extends BaseRestService {
                             MentoringAPIError error = gson.fromJson(response.errorBody().string(), MentoringAPIError.class);
                             listener.doOnRestErrorResponse(error.getMessage());
                         } catch (IOException e) {
-                            throw new RuntimeException(e);
+                            Log.e("RondaRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     } else {
                         // Handle other error responses
@@ -285,6 +299,12 @@ public class RondaRestService extends BaseRestService {
         rondaCall.enqueue(new Callback<RondaDTO>() {
             @Override
             public void onResponse(Call<RondaDTO> call, Response<RondaDTO> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("RondaRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                 RondaDTO data = response.body();
                 if (response.code() == 201) {
                     getServiceExecutor().execute(()->{
@@ -293,7 +313,8 @@ public class RondaRestService extends BaseRestService {
 
                             listener.doOnResponse(BaseRestService.REQUEST_SUCESS, Utilities.parseToList(ronda));
                         } catch (SQLException  e) {
-                            throw new RuntimeException(e);
+                            Log.e("RondaRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     });
 
@@ -305,7 +326,8 @@ public class RondaRestService extends BaseRestService {
                             MentoringAPIError error = gson.fromJson(response.errorBody().string(), MentoringAPIError.class);
                             listener.doOnRestErrorResponse(error.getMessage());
                         } catch (IOException e) {
-                            throw new RuntimeException(e);
+                            Log.e("RondaRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     } else {
                         // Handle other error responses
@@ -327,6 +349,12 @@ public class RondaRestService extends BaseRestService {
         rondaCall.enqueue(new Callback<ResponseBody>() {
             @Override
             public void onResponse(Call<ResponseBody> call, Response<ResponseBody> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("RondaRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                 ResponseBody data = response.body();
                 if (response.code() == 200) {
                     getServiceExecutor().execute(()->{
@@ -345,7 +373,8 @@ public class RondaRestService extends BaseRestService {
                             MentoringAPIError error = gson.fromJson(response.errorBody().string(), MentoringAPIError.class);
                             listener.doOnRestErrorResponse(error.getMessage());
                         } catch (IOException e) {
-                            throw new RuntimeException(e);
+                            Log.e("RondaRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     } else {
                         // Handle other error responses

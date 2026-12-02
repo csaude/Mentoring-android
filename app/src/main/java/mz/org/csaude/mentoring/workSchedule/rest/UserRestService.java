@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import mz.org.csaude.mentoring.R;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -93,7 +95,7 @@ public class UserRestService extends BaseRestService implements UserSyncService 
                         }
                     });
                 } else {
-                    listener.doOnRestErrorResponse(response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
                 }
             }
 
@@ -107,11 +109,11 @@ public class UserRestService extends BaseRestService implements UserSyncService 
 
     private String validateUserData(LoginResponse data) {
         if (!Utilities.listHasElements(data.getUserDTO().getUserRoleDTOS())) {
-            return "O utilizador não tem perfil associado";
+            return getApplication().getString(R.string.error_user_without_role);
         } else if (!isMentor(data.getUserDTO())) {
-            return "O utilizador não tem perfil de mentor associado";
+            return getApplication().getString(R.string.error_user_not_mentor);
         } else if (data.getUserDTO().getLifeCycleStatus().equals(LifeCycleStatus.INACTIVE)) {
-            return "O utilizador está inativo, contacte o administrador.";
+            return getApplication().getString(R.string.error_user_inactive_login);
         }
         return null;
     }
@@ -131,7 +133,9 @@ public class UserRestService extends BaseRestService implements UserSyncService 
 
     private boolean isMentor(UserDTO userDTO) {
         for (UserRoleDTO userRoleDTO : userDTO.getUserRoleDTOS()) {
-            if (userRoleDTO.getRoleDTO().getCode().equals("HEALTH_FACILITY_MENTOR")) {
+            // Qualquer perfil de mentor (NATIONAL_, PROVINCIAL_, DISTRICT_ ou HEALTH_FACILITY_MENTOR) dá acesso à aplicação
+            if (userRoleDTO.getRoleDTO() != null && userRoleDTO.getRoleDTO().getCode() != null
+                    && userRoleDTO.getRoleDTO().getCode().endsWith("_MENTOR")) {
                 return true;
             }
         }
@@ -146,6 +150,12 @@ public class UserRestService extends BaseRestService implements UserSyncService 
         call.enqueue(new Callback<>() {
             @Override
             public void onResponse(Call<UserDTO> call, Response<UserDTO> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("UserRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                 if (response.code() == 200) {
                     UserDTO data = response.body();
                     getServiceExecutor().execute(() -> {
@@ -195,6 +205,12 @@ public class UserRestService extends BaseRestService implements UserSyncService 
         tutoredCall.enqueue(new Callback<Void>() {
             @Override
             public void onResponse(Call<Void> call, Response<Void> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("UserRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                 if (response.code() == 200) {
                     listener.doOnResponse(BaseRestService.REQUEST_SUCESS, Collections.emptyList());
                 } else {
@@ -205,7 +221,8 @@ public class UserRestService extends BaseRestService implements UserSyncService 
                             MentoringAPIError error = gson.fromJson(response.errorBody().string(), MentoringAPIError.class);
                             listener.doOnRestErrorResponse(error.getMessage());
                         } catch (IOException e) {
-                            throw new RuntimeException(e);
+                            Log.e("UserRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     } else {
                         // Handle other error responses

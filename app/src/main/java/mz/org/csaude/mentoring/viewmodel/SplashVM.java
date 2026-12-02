@@ -196,8 +196,11 @@ public class SplashVM extends BaseViewModel implements RestResponseListener, Ser
 
 
     void scheduleSyncDataTasks() {
-        WorkerScheduleExecutor.getInstance(getApplication()).schedulePeriodicDataSync();
-        WorkerScheduleExecutor.getInstance(getApplication()).schedulePeriodicMetaDataSync();
+        // Respeita a opção "sincronização automática" das definições
+        if (getApplication().isAutoSyncEnabled()) {
+            WorkerScheduleExecutor.getInstance(getApplication()).schedulePeriodicDataSync(false);
+            WorkerScheduleExecutor.getInstance(getApplication()).schedulePeriodicMetaDataSync();
+        }
         getApplication().saveDefaultLastSyncDate(DateUtilities.getCurrentDate());
     }
 }

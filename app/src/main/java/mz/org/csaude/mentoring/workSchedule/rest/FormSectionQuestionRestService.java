@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 
@@ -47,6 +49,12 @@ public class FormSectionQuestionRestService extends BaseRestService {
         formSectionQuestionsCall.enqueue(new Callback<List<FormSectionQuestionDTO>>() {
             @Override
             public void onResponse(Call<List<FormSectionQuestionDTO>> call, Response<List<FormSectionQuestionDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("FormSectionQuestionRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                 List<FormSectionQuestionDTO> data = response.body();
                 if (Utilities.listHasElements(data)) {
                     getServiceExecutor().execute(()-> {
@@ -84,6 +92,7 @@ public class FormSectionQuestionRestService extends BaseRestService {
             @Override
             public void onFailure(Call<List<FormSectionQuestionDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
     }

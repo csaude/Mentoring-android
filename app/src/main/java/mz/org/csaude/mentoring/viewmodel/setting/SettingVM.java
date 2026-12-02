@@ -70,7 +70,7 @@ public class SettingVM extends BaseViewModel implements ServerStatusListener {
 
         // Load saved settings
         isAutoSyncEnabled.setValue(encryptedSharedPreferences.getBoolean(PREF_METADATA_SYNC_STATUS, true));
-        syncInterval.setValue(encryptedSharedPreferences.getString(PREF_METADATA_SYNC_TIME, "2"));
+        syncInterval.setValue(String.valueOf(app.getMetadataSyncInterval()));
         autoLogoutTime.setValue(encryptedSharedPreferences.getString(PREF_SESSION_TIMEOUT, String.valueOf(PREF_SESSION_TIMEOUT_MINUTES)));
 
         // Observe changes and save them
@@ -108,12 +108,9 @@ public class SettingVM extends BaseViewModel implements ServerStatusListener {
 
     private void handleAutoSyncChange(Boolean isEnabled) {
         if (isEnabled) {
-            // Schedule periodic sync with the current interval
-            String intervalStr = syncInterval.getValue();
-            if (validateSyncInterval(intervalStr)) {
-                int intervalHours = Integer.parseInt(intervalStr);
-                //workerScheduleExecutor.schedulePeriodicSync(intervalHours * 60); // Convert hours to minutes
-            }
+            // Volta a agendar a sincronização periódica com o intervalo actual
+            workerScheduleExecutor.schedulePeriodicDataSync(false);
+            workerScheduleExecutor.schedulePeriodicMetaDataTrigger(false);
         } else {
             // Cancel periodic sync
             workerScheduleExecutor.cancelPeriodicSync();
@@ -130,8 +127,9 @@ public class SettingVM extends BaseViewModel implements ServerStatusListener {
             encryptedSharedPreferences.edit().putString(PREF_METADATA_SYNC_TIME, intervalStr).apply();
 
             if (Boolean.TRUE.equals(isAutoSyncEnabled.getValue())) {
-                workerScheduleExecutor.schedulePeriodicDataSync(); // Convert hours to minutes
-                workerScheduleExecutor.schedulePeriodicMetaDataSync();
+                // O intervalo mudou: actualiza os trabalhos periódicos existentes
+                workerScheduleExecutor.schedulePeriodicDataSync(true);
+                workerScheduleExecutor.schedulePeriodicMetaDataTrigger(true);
                 Utilities.displayAlertDialog(
                         getRelatedActivity(),
                         getApplication().getString(R.string.auto_logout_time_validated_successfully)

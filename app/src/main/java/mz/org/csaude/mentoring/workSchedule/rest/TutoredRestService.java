@@ -67,6 +67,12 @@ public class TutoredRestService extends BaseRestService {
         tutoredCall.enqueue(new Callback<List<TutoredDTO>>() {
             @Override
             public void onResponse(Call<List<TutoredDTO>> call, Response<List<TutoredDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("TutoredRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                 List<TutoredDTO> data = response.body();
                 if (Utilities.listHasElements(data)) {
                     getServiceExecutor().execute(()-> {
@@ -78,7 +84,8 @@ public class TutoredRestService extends BaseRestService {
                             getApplication().getTutoredService().savedOrUpdateTutoreds(tutoreds);
                             listener.doOnResponse(BaseRestService.REQUEST_SUCESS, tutoreds);
                         } catch (SQLException e) {
-                            throw new RuntimeException(e);
+                            Log.e("TutoredRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     });
                 } else {
@@ -89,6 +96,7 @@ public class TutoredRestService extends BaseRestService {
             @Override
             public void onFailure(Call<List<TutoredDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
     }
@@ -104,6 +112,12 @@ public class TutoredRestService extends BaseRestService {
             tutoredCall.enqueue(new Callback<List<TutoredDTO>>() {
                 @Override
                 public void onResponse(Call<List<TutoredDTO>> call, Response<List<TutoredDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("TutoredRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                     List<TutoredDTO> data = response.body();
                     if (response.code() == 200) {
                         getServiceExecutor().execute(()-> {
@@ -116,7 +130,8 @@ public class TutoredRestService extends BaseRestService {
 
                                 listener.doOnResponse(BaseRestService.REQUEST_SUCESS, tutoreds);
                             } catch (SQLException e) {
-                                throw new RuntimeException(e);
+                                Log.e("TutoredRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                             }
                         });
                     } else {
@@ -127,7 +142,8 @@ public class TutoredRestService extends BaseRestService {
                 @Override
                 public void onFailure(Call<List<TutoredDTO>> call, Throwable t) {
                     Log.i("METADATA LOAD --", t.getMessage(), t);
-                }
+                listener.doOnRestErrorResponse(t.getMessage());
+            }
             });
         }else {
             listener.doOnResponse(BaseRestService.REQUEST_SUCESS, Collections.emptyList());
@@ -145,6 +161,12 @@ public class TutoredRestService extends BaseRestService {
         tutoredCall.enqueue(new Callback<TutoredDTO>() {
             @Override
             public void onResponse(Call<TutoredDTO> call, Response<TutoredDTO> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("TutoredRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 if (response.code() == 201) {
                     TutoredDTO data = response.body();
@@ -226,7 +248,8 @@ public class TutoredRestService extends BaseRestService {
                                 getApplication().getTutoredService().savedOrUpdateTutored(tutored);
                                 listener.doOnResponse(BaseRestService.REQUEST_SUCESS, Collections.singletonList(tutored));
                             } catch (SQLException e) {
-                                throw new RuntimeException(e);
+                                Log.e("TutoredRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                             }
                         });
 
@@ -269,7 +292,8 @@ public class TutoredRestService extends BaseRestService {
                                 getApplication().getTutoredService().savedOrUpdateTutored(updated);
                                 listener.doOnResponse(BaseRestService.REQUEST_SUCESS, Collections.singletonList(updated));
                             } catch (SQLException e) {
-                                throw new RuntimeException(e);
+                                Log.e("TutoredRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                             }
                         });
                     } catch (IOException e) {

@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 import android.widget.Toast;
@@ -32,6 +34,12 @@ public class RondaTypeRestService extends BaseRestService {
         rondaTypesCall.enqueue(new Callback<List<RondaTypeDTO>>() {
             @Override
             public void onResponse(Call<List<RondaTypeDTO>> call, Response<List<RondaTypeDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("RondaTypeRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
 
                 List<RondaTypeDTO> data = response.body();
 
@@ -47,7 +55,8 @@ public class RondaTypeRestService extends BaseRestService {
                             rondaTypeService.saveOrUpdateRondaTypes(data);
                             listener.doOnResponse(BaseRestService.REQUEST_SUCESS, rondaTypes);
                         } catch (SQLException e) {
-                            throw new RuntimeException(e);
+                            Log.e("RondaTypeRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     });
                 } else {
@@ -58,6 +67,7 @@ public class RondaTypeRestService extends BaseRestService {
             @Override
             public void onFailure(Call<List<RondaTypeDTO>> call, Throwable t) {
                 Log.i("METADATA LOAD --", t.getMessage(), t);
+                listener.doOnRestErrorResponse(t.getMessage());
             }
         });
 

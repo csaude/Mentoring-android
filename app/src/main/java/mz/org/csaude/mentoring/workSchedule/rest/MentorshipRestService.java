@@ -38,6 +38,12 @@ public class MentorshipRestService extends BaseRestService {
             mentorshipsCall.enqueue(new Callback<List<MentorshipDTO>>() {
                 @Override
                 public void onResponse(Call<List<MentorshipDTO>> call, Response<List<MentorshipDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("MentorshipRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                     List<MentorshipDTO> data = response.body();
                     if (Utilities.listHasElements(data)) {
                         getServiceExecutor().execute(()-> {
@@ -50,7 +56,8 @@ public class MentorshipRestService extends BaseRestService {
 
                                 listener.doOnResponse(BaseRestService.REQUEST_SUCESS, mentorshipList);
                             } catch (SQLException e) {
-                                throw new RuntimeException(e);
+                                Log.e("MentorshipRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                             }
                         });
                     } else listener.doOnRestErrorResponse(response.message());
@@ -59,6 +66,7 @@ public class MentorshipRestService extends BaseRestService {
                 @Override
                 public void onFailure(Call<List<MentorshipDTO>> call, Throwable t) {
                     Log.i("MENTORSHIP REST --", t.getMessage(), t);
+                    listener.doOnRestErrorResponse(t.getMessage());
                 }
             });
         } else

@@ -34,6 +34,12 @@ public class SettingRestService extends BaseRestService {
        settingsCall.enqueue(new Callback<List<SettingDTO>>() {
            @Override
            public void onResponse(Call<List<SettingDTO>> call, Response<List<SettingDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("SettingRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                List<SettingDTO> data = response.body();
 
                if(data == null){
@@ -52,7 +58,8 @@ public class SettingRestService extends BaseRestService {
                        settingService.savedOrUpdateSettings(data);
                        listener.doOnResponse(BaseRestService.REQUEST_SUCESS, settings);
                    } catch (SQLException e) {
-                       throw new RuntimeException(e);
+                       Log.e("SettingRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                    }
                });
            }

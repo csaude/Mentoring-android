@@ -355,6 +355,10 @@
     <string name="error_unauthorized">Não tem autorização para aceder.</string>
     <string name="error_generic">Ocorreu um erro. Tente novamente.</string>
     <string name="error_network">Erro de ligação. Verifique a internet.</string>
+    <string name="error_user_without_role">O seu utilizador ainda não tem nenhum perfil associado. Contacte o administrador do sistema para associar o perfil de Mentor.</string>
+    <string name="error_user_not_mentor">O seu utilizador não tem o perfil de Mentor. A aplicação móvel é exclusiva para mentores. Contacte o administrador do sistema.</string>
+    <string name="error_user_inactive_login">O seu utilizador está inactivo. Contacte o administrador do sistema.</string>
+    <string name="error_server">O servidor encontrou um problema (erro %1$d). Tente novamente mais tarde ou contacte o administrador.</string>
     <string name="required_username">Informe o utilizador</string>
     <string name="required_password">Informe a senha</string>
     <string name="forgot_password">Esqueci a senha</string>

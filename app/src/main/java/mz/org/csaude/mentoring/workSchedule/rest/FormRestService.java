@@ -1,5 +1,7 @@
 package mz.org.csaude.mentoring.workSchedule.rest;
 
+import java.util.Collections;
+
 import android.app.Application;
 import android.util.Log;
 
@@ -33,8 +35,9 @@ public class FormRestService extends BaseRestService {
             return;
         }
         List<String> uuids = new ArrayList<>();
-        if (Utilities.stringHasValue(getSessionManager().getActiveUser())){
-            uuids.add(getApplication().getCurrMentor().getUuid());
+        Tutor currMentor = Utilities.stringHasValue(getSessionManager().getActiveUser()) ? getApplication().getCurrMentor() : null;
+        if (currMentor != null){
+            uuids.add(currMentor.getUuid());
         } else {
             try {
                 List<Tutor> tutors = getApplication().getTutorService().getAll();
@@ -52,6 +55,12 @@ public class FormRestService extends BaseRestService {
         formCall.enqueue(new Callback<List<FormDTO>>() {
             @Override
             public void onResponse(Call<List<FormDTO>> call, Response<List<FormDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("FormRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                 List<FormDTO> data = response.body();
                 if (Utilities.listHasElements(data)) {
                     getServiceExecutor().execute(()-> {
@@ -95,6 +104,12 @@ public class FormRestService extends BaseRestService {
             formCall.enqueue(new Callback<List<FormDTO>>() {
                 @Override
                 public void onResponse(Call<List<FormDTO>> call, Response<List<FormDTO>> response) {
+                if (!response.isSuccessful()) {
+                    Log.e("FormRestService", "Pedido falhou: HTTP " + response.code() + " " + response.message());
+                    listener.doOnRestErrorResponse("HTTP " + response.code() + " " + response.message());
+                    return;
+                }
+
                     List<FormDTO> data = response.body();
                     if (response.code() == 201) {
                         try {
@@ -106,7 +121,8 @@ public class FormRestService extends BaseRestService {
 
                             listener.doOnResponse(BaseRestService.REQUEST_SUCESS, formList);
                         } catch (SQLException  e) {
-                            throw new RuntimeException(e);
+                            Log.e("FormRestService", "Erro ao processar resposta", e);
+                            listener.doOnRestErrorResponse(e.getMessage());
                         }
                     } else listener.doOnRestErrorResponse(response.message());
                 }
@@ -114,7 +130,8 @@ public class FormRestService extends BaseRestService {
                 @Override
                 public void onFailure(Call<List<FormDTO>> call, Throwable t) {
                     Log.i("METADATA LOAD --", t.getMessage(), t);
-                }
+                listener.doOnRestErrorResponse(t.getMessage());
+            }
             });
         }
         } catch (SQLException e) {
